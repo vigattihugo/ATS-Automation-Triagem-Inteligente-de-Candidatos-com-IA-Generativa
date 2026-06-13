@@ -1,0 +1,556 @@
+{
+  "meta": {
+    "instanceId": "ats-triagem-candidatos-portfolio"
+  },
+  "nodes": [
+    {
+      "id": "173c6341-2ab7-4ee5-a6bd-0770ae19c013",
+      "name": "Webhook — Nova Candidatura",
+      "type": "n8n-nodes-base.webhook",
+      "position": [-3180, 620],
+      "webhookId": "f003f8ea-1f24-457c-8f28-762bd7942023",
+      "parameters": {
+        "path": "ats-triagem-candidatos",
+        "options": {},
+        "httpMethod": "POST"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "4ed5dfbf-9b16-4f62-83e2-abb63421809b",
+      "name": "Extrair Dados do Candidato",
+      "type": "n8n-nodes-base.set",
+      "position": [-2640, 480],
+      "parameters": {
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8d600a4f-14d3-4840-aea0-665d26e7771b",
+              "name": "body",
+              "type": "object",
+              "value": "={{ $json.body }}"
+            }
+          ]
+        }
+      },
+      "typeVersion": 3.4
+    },
+    {
+      "id": "e2508130-4ecd-4d19-b41c-293006d17507",
+      "name": "Tem Link de Currículo?",
+      "type": "n8n-nodes-base.if",
+      "position": [-2400, 480],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "3cd3da7d-d0fb-43fd-be10-3c1e627846b9",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              },
+              "leftValue": "={{ $json.body.resume_link }}",
+              "rightValue": "http"
+            }
+          ]
+        }
+      },
+      "typeVersion": 2.2
+    },
+    {
+      "id": "4f141057-8dd6-429a-b48f-fd80b2666882",
+      "name": "ERPNext — Rejeitar sem Currículo",
+      "type": "n8n-nodes-base.erpNext",
+      "position": [-2380, 800],
+      "parameters": {
+        "docType": "Job%20Applicant",
+        "operation": "update",
+        "properties": {
+          "customProperty": [
+            {
+              "field": "status",
+              "value": "Rejected"
+            }
+          ]
+        },
+        "documentName": "={{ $('Extrair Dados do Candidato').item.json.body.name }}"
+      },
+      "credentials": {
+        "erpNextApi": {
+          "id": "PInpnsxvPkvaiW0z",
+          "name": "ERPNext account"
+        }
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "de0a9900-4109-4092-ad3b-f36f02517fdf",
+      "name": "Candidatura Vinculada a Vaga?",
+      "type": "n8n-nodes-base.if",
+      "position": [-2140, 460],
+      "parameters": {
+        "options": {
+          "ignoreCase": true
+        },
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": false,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "abbbd6f3-838e-43fb-a809-6bfffb153244",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "leftValue": "={{ $json.body.Job_opening }}",
+              "rightValue": "None"
+            }
+          ]
+        }
+      },
+      "typeVersion": 2.2
+    },
+    {
+      "id": "1c8e889b-dcd9-4807-8528-a7f0300bf558",
+      "name": "ERPNext — Manter em Hold (sem vaga)",
+      "type": "n8n-nodes-base.erpNext",
+      "position": [-2180, 800],
+      "parameters": {
+        "docType": "Job%20Applicant",
+        "operation": "update",
+        "properties": {
+          "customProperty": [
+            {
+              "field": "status",
+              "value": "Hold"
+            }
+          ]
+        },
+        "documentName": "={{ $('Extrair Dados do Candidato').item.json.body.name }}"
+      },
+      "credentials": {
+        "erpNextApi": {
+          "id": "PInpnsxvPkvaiW0z",
+          "name": "ERPNext account"
+        }
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "044d26cb-2b34-4613-8d1d-20f40b47da29",
+      "name": "Mapear Link do Currículo",
+      "type": "n8n-nodes-base.set",
+      "position": [-1820, 560],
+      "parameters": {
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7d0b8b98-0976-4c19-bc7c-738fabd60d28",
+              "name": "body.resume_attachment",
+              "type": "string",
+              "value": "={{ $json.body.resume_link }}"
+            }
+          ]
+        }
+      },
+      "typeVersion": 3.4
+    },
+    {
+      "id": "596bcbd5-b94a-4a06-aa83-f7d9dc6264be",
+      "name": "Roteamento por Tipo de Arquivo",
+      "type": "n8n-nodes-base.switch",
+      "position": [-1600, 560],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "pdf",
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "operator": {
+                      "type": "string",
+                      "operation": "endsWith"
+                    },
+                    "leftValue": "={{ $json.body.resume_attachment }}",
+                    "rightValue": ".pdf"
+                  }
+                ]
+              },
+              "renameOutput": true
+            },
+            {
+              "outputKey": "doc",
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "dabe1bd2-9aba-4a61-b0b3-08c22856b213",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    },
+                    "leftValue": "={{ $json.body.resume_attachment }}",
+                    "rightValue": ".doc"
+                  }
+                ]
+              },
+              "renameOutput": true
+            },
+            {
+              "outputKey": "jpg",
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "1101fc2e-4220-4795-9342-58d88ea146ce",
+                    "operator": {
+                      "type": "string",
+                      "operation": "endsWith"
+                    },
+                    "leftValue": "={{ $json.body.resume_attachment }}",
+                    "rightValue": ".jpg"
+                  }
+                ]
+              },
+              "renameOutput": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "typeVersion": 3.2
+    },
+    {
+      "id": "cc7f4ca0-8e9b-49de-a7f1-f1f7913d6dcc",
+      "name": "Download do Currículo PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [-1160, 460],
+      "parameters": {
+        "url": "={{ $json.body.resume_attachment }}",
+        "options": {}
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "1209643a-7133-45cf-98a3-e242e2e1766b",
+      "name": "Extrair Texto do PDF",
+      "type": "n8n-nodes-base.extractFromFile",
+      "position": [-720, 440],
+      "parameters": {
+        "options": {},
+        "operation": "pdf"
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "2ab3f083-66d7-4a28-9b00-b9dabcd84282",
+      "name": "Unificar Texto Extraído",
+      "type": "n8n-nodes-base.merge",
+      "position": [-420, 620],
+      "parameters": {},
+      "typeVersion": 3
+    },
+    {
+      "id": "6266e3e0-9bd7-4ab6-a488-55f1b524000f",
+      "name": "Buscar Descrição da Vaga",
+      "type": "n8n-nodes-base.erpNext",
+      "position": [-80, 620],
+      "parameters": {
+        "docType": "Job%20Opening",
+        "operation": "get",
+        "documentName": "={{ $('Extrair Dados do Candidato').item.json.body.Job_opening }}"
+      },
+      "credentials": {
+        "erpNextApi": {
+          "id": "PInpnsxvPkvaiW0z",
+          "name": "ERPNext account"
+        }
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "28f23589-0608-4ed0-9e70-b6cbd31aa387",
+      "name": "Gemini 2.0 Flash",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "position": [220, 800],
+      "parameters": {
+        "options": {},
+        "modelName": "models/gemini-2.0-flash-exp"
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pKFvSpPWSRFpnBoB",
+          "name": "Google Gemini API"
+        }
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "e45d5828-1e7b-454e-9a79-7ab0f60e3cd9",
+      "name": "Agente de Triagem — IA",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [200, 620],
+      "parameters": {
+        "text": "=Você é um especialista em recrutamento e seleção treinado para comparar currículos com descrições de vagas de forma objetiva e imparcial.\n\nSua tarefa:\n1. Analisar a aderência do candidato à vaga comparando: habilidades técnicas, experiência relevante, formação acadêmica, certificações e palavras-chave em comum.\n2. Classificar o fit em: Strong Fit (80–100), Moderate Fit (50–79) ou Weak Fit (abaixo de 50).\n3. Fornecer justificativa concisa destacando pontos fortes, lacunas e critérios decisivos.\n\nFormato de saída obrigatório (respeite exatamente):\nFitLevel:\n<Strong Fit | Moderate Fit | Weak Fit>\n\nScore:\n<número de 0 a 100>\n\nRating:\n<número de 1 a 5>\n\nJustification:\n<justificativa em português, máximo 3 parágrafos>\n\nEntradas:\n\nTítulo da Vaga: {{ $json.job_title }}\nDescrição da Vaga: {{ $json.description }}\n\nTexto do Currículo:\n{{ $('Extrair Texto do PDF').item.json.text }}\n",
+        "agent": "reActAgent",
+        "options": {},
+        "promptType": "define"
+      },
+      "typeVersion": 1.7
+    },
+    {
+      "id": "8bdd8f1c-e546-4ffb-a058-a3271fcad156",
+      "name": "Parsear Campos da Avaliação",
+      "type": "n8n-nodes-base.code",
+      "position": [660, 620],
+      "parameters": {
+        "jsCode": "const output = $json.output || '';\n\nfunction extractField(text, key) {\n  const match = text.match(new RegExp(key + ':\\\\s*([^\\\\n]+)'));\n  return match ? match[1].trim() : null;\n}\n\nfunction extractJustification(text) {\n  const match = text.match(/Justification:\\s*([\\s\\S]+)/);\n  return match ? match[1].trim() : null;\n}\n\nconst score = extractField(output, 'Score');\nconst parsedScore = score ? parseInt(score, 10) : null;\n\nif (parsedScore === null || isNaN(parsedScore)) {\n  throw new Error('Score não encontrado na saída do agente. Verifique o formato do prompt.');\n}\n\nreturn {\n  json: {\n    fit_level: extractField(output, 'FitLevel'),\n    score: parsedScore,\n    applicant_rating: extractField(output, 'Rating'),\n    justification_by_ai: extractJustification(output)\n  }\n};\n"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "a55e70d1-7070-407d-9107-41cb33d2f0ae",
+      "name": "Salvar Avaliação no ERPNext",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1140, 620],
+      "parameters": {
+        "url": "=https://erpnext.syncbricks.com/api/resource/Job Applicant/{{ $('Extrair Dados do Candidato').item.json.body.name }}",
+        "method": "PUT",
+        "options": {},
+        "jsonBody": "={\n  \"applicant_rating\": \"{{ $json.applicant_rating }}\",\n  \"custom_justification_by_ai\": \"{{ $json.justification_by_ai }}\",\n  \"custom_fit_level\": \"{{ $json.fit_level }}\",\n  \"custom_score\": \"{{ $json.score }}\"\n}",
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "authentication": "predefinedCredentialType",
+        "headerParameters": {
+          "parameters": [{}]
+        },
+        "nodeCredentialType": "erpNextApi"
+      },
+      "credentials": {
+        "erpNextApi": {
+          "id": "PInpnsxvPkvaiW0z",
+          "name": "ERPNext account"
+        }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "090f4f22-639a-4fc7-8351-04dafcc09638",
+      "name": "Score abaixo de 80?",
+      "type": "n8n-nodes-base.if",
+      "position": [1520, 620],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "5f845292-f4aa-44fb-a644-06c0736c3503",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              },
+              "leftValue": "={{ $('Parsear Campos da Avaliação').item.json.score }}",
+              "rightValue": 80
+            }
+          ]
+        },
+        "looseTypeValidation": true
+      },
+      "typeVersion": 2.2
+    },
+    {
+      "id": "0d7a84c2-0b1d-4e61-a3df-b81dd7981f1a",
+      "name": "ERPNext — Atualizar Status: Rejeitado",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1880, 460],
+      "parameters": {
+        "url": "=https://erpnext.syncbricks.com/api/resource/Job Applicant/{{ $('Extrair Dados do Candidato').item.json.body.name }}",
+        "method": "PUT",
+        "options": {},
+        "jsonBody": "={\n  \"status\": \"Rejected\"\n}",
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "authentication": "predefinedCredentialType",
+        "headerParameters": {
+          "parameters": [{}]
+        },
+        "nodeCredentialType": "erpNextApi"
+      },
+      "credentials": {
+        "erpNextApi": {
+          "id": "PInpnsxvPkvaiW0z",
+          "name": "ERPNext account"
+        }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "e6770961-05b2-4488-99b1-7d1a219f8372",
+      "name": "ERPNext — Atualizar Status: Aceito",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1860, 760],
+      "parameters": {
+        "url": "=https://erpnext.syncbricks.com/api/resource/Job Applicant/{{ $('Extrair Dados do Candidato').item.json.body.name }}",
+        "method": "PUT",
+        "options": {},
+        "jsonBody": "={\n  \"status\": \"Accepted\"\n}",
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "authentication": "predefinedCredentialType",
+        "headerParameters": {
+          "parameters": [{}]
+        },
+        "nodeCredentialType": "erpNextApi"
+      },
+      "credentials": {
+        "erpNextApi": {
+          "id": "PInpnsxvPkvaiW0z",
+          "name": "ERPNext account"
+        }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "0116aa6d-2783-487b-b457-47a6b7d69f02",
+      "name": "Notificar por E-mail (Rejeitado)",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "position": [2240, 460],
+      "parameters": {
+        "additionalFields": {}
+      },
+      "credentials": {
+        "microsoftOutlookOAuth2Api": {
+          "id": "9gy3uvf3pmBdpEsq",
+          "name": "Microsoft Outlook"
+        }
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "d4a6e756-923c-47c8-9c12-b1e8dcc873ca",
+      "name": "Notificar por WhatsApp (Aceito)",
+      "type": "n8n-nodes-base.whatsApp",
+      "position": [2280, 760],
+      "parameters": {
+        "operation": "send",
+        "requestOptions": {},
+        "additionalFields": {}
+      },
+      "credentials": {
+        "whatsAppApi": {
+          "id": "E8IjegSMj5LTd8lA",
+          "name": "WhatsApp Business API"
+        }
+      },
+      "typeVersion": 1
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook — Nova Candidatura": {
+      "main": [[{ "node": "Extrair Dados do Candidato", "type": "main", "index": 0 }]]
+    },
+    "Extrair Dados do Candidato": {
+      "main": [[{ "node": "Tem Link de Currículo?", "type": "main", "index": 0 }]]
+    },
+    "Tem Link de Currículo?": {
+      "main": [
+        [{ "node": "Candidatura Vinculada a Vaga?", "type": "main", "index": 0 }],
+        [{ "node": "ERPNext — Rejeitar sem Currículo", "type": "main", "index": 0 }]
+      ]
+    },
+    "Candidatura Vinculada a Vaga?": {
+      "main": [
+        [{ "node": "Mapear Link do Currículo", "type": "main", "index": 0 }],
+        [{ "node": "ERPNext — Manter em Hold (sem vaga)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Mapear Link do Currículo": {
+      "main": [[{ "node": "Roteamento por Tipo de Arquivo", "type": "main", "index": 0 }]]
+    },
+    "Roteamento por Tipo de Arquivo": {
+      "main": [[{ "node": "Download do Currículo PDF", "type": "main", "index": 0 }]]
+    },
+    "Download do Currículo PDF": {
+      "main": [[{ "node": "Extrair Texto do PDF", "type": "main", "index": 0 }]]
+    },
+    "Extrair Texto do PDF": {
+      "main": [[{ "node": "Unificar Texto Extraído", "type": "main", "index": 0 }]]
+    },
+    "Unificar Texto Extraído": {
+      "main": [[{ "node": "Buscar Descrição da Vaga", "type": "main", "index": 0 }]]
+    },
+    "Buscar Descrição da Vaga": {
+      "main": [[{ "node": "Agente de Triagem — IA", "type": "main", "index": 0 }]]
+    },
+    "Gemini 2.0 Flash": {
+      "ai_languageModel": [[{ "node": "Agente de Triagem — IA", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "Agente de Triagem — IA": {
+      "main": [[{ "node": "Parsear Campos da Avaliação", "type": "main", "index": 0 }]]
+    },
+    "Parsear Campos da Avaliação": {
+      "main": [[{ "node": "Salvar Avaliação no ERPNext", "type": "main", "index": 0 }]]
+    },
+    "Salvar Avaliação no ERPNext": {
+      "main": [[{ "node": "Score abaixo de 80?", "type": "main", "index": 0 }]]
+    },
+    "Score abaixo de 80?": {
+      "main": [
+        [{ "node": "ERPNext — Atualizar Status: Rejeitado", "type": "main", "index": 0 }],
+        [{ "node": "ERPNext — Atualizar Status: Aceito", "type": "main", "index": 0 }]
+      ]
+    },
+    "ERPNext — Atualizar Status: Rejeitado": {
+      "main": [[{ "node": "Notificar por E-mail (Rejeitado)", "type": "main", "index": 0 }]]
+    },
+    "ERPNext — Atualizar Status: Aceito": {
+      "main": [[{ "node": "Notificar por WhatsApp (Aceito)", "type": "main", "index": 0 }]]
+    }
+  }
+}
